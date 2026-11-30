@@ -238,12 +238,14 @@ analytics.track('Element Clicked', {
 | `captureAllClicks`   | `false`                                                                                  | Capture clicks on any element, not only links, buttons, inputs and ARIA widgets.                    |
 | `clickableSelector`  |                                                                                          | Extra selector treated as clickable, e.g. `'.card'`.                                                |
 | `ignoreSelector`     |                                                                                          | Never capture these elements or their children. `[data-autocapture-ignore]` always applies.         |
-| `maskSelector`       |                                                                                          | Replace the text of these elements with `[masked]`. `[data-autocapture-mask]` always applies.       |
-| `captureInputValues` | `false`                                                                                  | Send field values on change. Password, hidden, payment and credential-like fields are never sent.   |
+| `maskSelector`       |                                                                                          | Replace the text of these elements with `[masked]` and drop their `href`, `id` and `data-*` attributes. `[data-autocapture-mask]` always applies. |
+| `captureInputValues` | `false`                                                                                  | Send field values on change. Values of email, phone, address, CPF / CNPJ and similar fields are never sent. |
 | `maxTextLength`      | `255`                                                                                    | Truncate captured text.                                                                             |
 | `nearbyTextDepth`    | `3`                                                                                      | Ancestor levels searched for close text.                                                            |
 | `maxSelectorDepth`   | `8`                                                                                      | Levels in the `selector` property.                                                                  |
 | `beforeCapture`      |                                                                                          | `(props, element, event) => props \| false` to enrich or drop an event.                             |
+
+**Privacy defaults.** Password, one-time-code, hidden and payment card fields are never captured at all, not even clicks on them. Link and video URLs keep only their origin, path and `utm_*` parameters (`mailto:` / `tel:` links keep only the scheme). Emails, card numbers, CPF, CNPJ and phone numbers are redacted from captured text and `data-*` attributes. The text a user types into a rich text editor (`contenteditable`) is never used as its label.
 
 Emails and card-number-like digit sequences in captured text are always redacted.
 

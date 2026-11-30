@@ -82,8 +82,9 @@ export interface AutocaptureSettings {
    */
   maskSelector?: string
   /**
-   * Capture values of changed form fields. Passwords, hidden fields and fields with autocomplete
-   * hints for payment / credentials are never captured.
+   * Capture values of changed form fields. Values of personal-data fields (email, phone, address,
+   * CPF / CNPJ, ...) are never captured. Password, one-time-code, hidden and payment card fields are
+   * never captured at all, with or without this setting.
    * @default false
    */
   captureInputValues?: boolean
@@ -226,10 +227,17 @@ const SWIPEABLE_SELECTOR =
 const ALWAYS_IGNORE = '[data-autocapture-ignore]'
 const ALWAYS_MASK = '[data-autocapture-mask]'
 
-const SENSITIVE_AUTOCOMPLETE_RE =
-  /^(cc-|current-password|new-password|one-time-code)/
-const SENSITIVE_NAME_RE =
-  /(pass(word)?|pwd|secret|token|ssn|cpf|cvv|cvc|card.?num|credit.?card)/i
+// fields that are never captured at all: no click, no change, no value
+const SECRET_AUTOCOMPLETE_RE =
+  /(^|\s)(cc-[\w-]+|current-password|new-password|one-time-code)(\s|$)/
+const SECRET_NAME_RE =
+  /(pass(word|wd)?|pwd|senha|secret|token|otp|pin\b|cvv|cvc|card.?num|credit.?card)/i
+// fields whose value is personal data: interactions are captured, values never are
+const PERSONAL_TYPES = ['email', 'tel']
+const PERSONAL_AUTOCOMPLETE_RE =
+  /(^|\s)(email|tel[\w-]*|street-address|address-line\d|postal-code|bday[\w-]*|name|given-name|family-name)(\s|$)/
+const PERSONAL_NAME_RE =
+  /(ssn|cpf|cnpj|rg\b|passport|phone|celular|telefone|e-?mail|birth|nascimento|address|endereco|cep\b|zip)/i
 
 // data-* attributes are a common way of annotating elements for analytics, so keep a few of them
 const MAX_DATA_ATTRIBUTES = 10
@@ -261,16 +269,63 @@ function eventTarget(event: Event): Element | null {
   return node.nodeType === 1 ? (node as Element) : node.parentElement
 }
 
-function isSensitiveField(el: Element): boolean {
+const isField = (el: Element): boolean =>
+  ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName.toUpperCase())
+
+/**
+ * Password, one-time-code and payment card fields: autocapture ignores them completely.
+ * A "show password" toggle switches the type to text, so the name / id is checked too.
+ */
+export function isSecretField(el: Element): boolean {
+  if (!isField(el)) return false
+  const type = (el.getAttribute('type') ?? '').toLowerCase()
+  if (type === 'password' || type === 'hidden') return true
+  if (type === 'checkbox' || type === 'radio') return false
+  const autocomplete = (el.getAttribute('autocomplete') ?? '').toLowerCase()
+  return (
+    SECRET_AUTOCOMPLETE_RE.test(autocomplete) ||
+    SECRET_NAME_RE.test(el.getAttribute('name') ?? '') ||
+    SECRET_NAME_RE.test(el.id)
+  )
+}
+
+function isPersonalField(el: Element): boolean {
   const type = (el.getAttribute('type') ?? '').toLowerCase()
   const autocomplete = (el.getAttribute('autocomplete') ?? '').toLowerCase()
   return (
-    type === 'password' ||
-    type === 'hidden' ||
-    SENSITIVE_AUTOCOMPLETE_RE.test(autocomplete) ||
-    SENSITIVE_NAME_RE.test(el.getAttribute('name') ?? '') ||
-    SENSITIVE_NAME_RE.test(el.id)
+    PERSONAL_TYPES.includes(type) ||
+    PERSONAL_AUTOCOMPLETE_RE.test(autocomplete) ||
+    PERSONAL_NAME_RE.test(el.getAttribute('name') ?? '') ||
+    PERSONAL_NAME_RE.test(el.id)
   )
+}
+
+const KEPT_QUERY_PARAM_RE = /^utm_/i
+
+/**
+ * Drops what can identify a person or grant access from a URL: credentials, the fragment,
+ * and every query parameter except `utm_*`. `mailto:` / `tel:` / `sms:` keep only the scheme.
+ */
+export function sanitizeUrl(url: string | undefined): string | undefined {
+  if (!url) return undefined
+  const scheme = /^([a-z][a-z\d+.-]*):/i.exec(url)?.[1]?.toLowerCase()
+  if (scheme === 'mailto' || scheme === 'tel' || scheme === 'sms') {
+    return `${scheme}:`
+  }
+  if (scheme === 'javascript' || scheme === 'data' || scheme === 'blob') {
+    return `${scheme}:`
+  }
+  try {
+    const parsed = new URL(url, location.href)
+    const kept = new URLSearchParams()
+    parsed.searchParams.forEach((value, key) => {
+      if (KEPT_QUERY_PARAM_RE.test(key)) kept.append(key, value)
+    })
+    const query = kept.toString()
+    return `${parsed.origin}${parsed.pathname}${query ? `?${query}` : ''}`
+  } catch {
+    return undefined
+  }
 }
 
 function dataAttributes(el: Element): Record<string, string> | undefined {
@@ -278,7 +333,8 @@ function dataAttributes(el: Element): Record<string, string> | undefined {
   let count = 0
   for (const { name, value } of Array.from(el.attributes)) {
     if (!name.startsWith('data-') || count >= MAX_DATA_ATTRIBUTES) continue
-    attrs[name] = value.slice(0, MAX_ATTRIBUTE_LENGTH)
+    // the same email / card / document number redaction as visible text
+    attrs[name] = normalizeText(value, MAX_ATTRIBUTE_LENGTH)
     count++
   }
   return count ? attrs : undefined
@@ -375,23 +431,25 @@ export function autocapture(settings: AutocaptureSettings = {}): Plugin {
     const { text, source } = resolveText(el, textOptions, prefer)
     const form = (el as HTMLInputElement).form ?? el.closest('form')
     const classes = stableClasses(el)
+    // a masked element keeps only what describes its kind, never what it points to or carries
+    const masked = isMasked(el)
     return {
       target_text: text,
       text_source: source,
       tag_name: el.tagName.toLowerCase(),
       selector: cssPath(el, maxSelectorDepth),
-      id: el.id || undefined,
+      id: masked ? undefined : el.id || undefined,
       classes: classes.length ? classes : undefined,
       href:
-        typeof (el as HTMLAnchorElement).href === 'string'
-          ? (el as HTMLAnchorElement).href || undefined
+        !masked && typeof (el as HTMLAnchorElement).href === 'string'
+          ? sanitizeUrl((el as HTMLAnchorElement).href)
           : undefined,
       name: el.getAttribute('name') ?? undefined,
       type: el.getAttribute('type') ?? undefined,
       role: el.getAttribute('role') ?? undefined,
       form_id: form?.id || undefined,
       form_name: form?.getAttribute('name') ?? undefined,
-      attributes: dataAttributes(el),
+      attributes: masked ? undefined : dataAttributes(el),
     }
   }
 
@@ -424,7 +482,12 @@ export function autocapture(settings: AutocaptureSettings = {}): Plugin {
     extra: Partial<AutocaptureProperties> = {}
   ): void => send(interaction, el, event, { ...describe(el), ...extra })
 
-  const shouldIgnore = (el: Element): boolean => !!closest(el, ignoreSelector)
+  const isMasked = (el: Element): boolean =>
+    !!closest(el, textOptions.maskSelector)
+
+  // ignored elements, and secret fields (passwords, one-time codes, card numbers) wherever they are
+  const shouldIgnore = (el: Element): boolean =>
+    !!closest(el, ignoreSelector) || isSecretField(el)
 
   // --- clicks / taps ---
 
@@ -495,8 +558,8 @@ export function autocapture(settings: AutocaptureSettings = {}): Plugin {
       settings.captureInputValues &&
       // without a value attribute, a checkbox / radio value is just "on"
       (!toggle || el.hasAttribute('value')) &&
-      !isSensitiveField(el) &&
-      !closest(el, textOptions.maskSelector)
+      !isPersonalField(el) &&
+      !isMasked(el)
     ) {
       const select = el as HTMLSelectElement
       extra.value =
@@ -512,7 +575,27 @@ export function autocapture(settings: AutocaptureSettings = {}): Plugin {
 
   // --- scroll depth ---
 
+  // scroll fires many times per frame: measure at most once per animation frame
+  let scrollPending = false
   const onScroll = (event: Event): void => {
+    if (scrollPending) return
+    scrollPending = true
+    const raf =
+      typeof requestAnimationFrame === 'function'
+        ? requestAnimationFrame
+        : (cb: FrameRequestCallback): unknown =>
+            setTimeout(() => cb(Date.now()), 16)
+    raf(() => {
+      scrollPending = false
+      try {
+        measureScroll(event)
+      } catch (e) {
+        // autocapture must never break the host page
+      }
+    })
+  }
+
+  const measureScroll = (event: Event): void => {
     const doc = document.documentElement
     // single page apps keep the same document, so reset depth when the url changes
     const page = location.pathname + location.search
@@ -563,7 +646,8 @@ export function autocapture(settings: AutocaptureSettings = {}): Plugin {
       video_duration: isFinite(video.duration)
         ? round(video.duration, 1)
         : undefined,
-      video_src: video.currentSrc || video.src || undefined,
+      // signed media URLs carry access tokens in the query string
+      video_src: sanitizeUrl(video.currentSrc || video.src || undefined),
       video_muted: video.muted,
       video_autoplay: video.autoplay,
     }
