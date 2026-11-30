@@ -11,6 +11,7 @@ import { CookieStorage, UniversalStorage } from '../../core/storage'
 import { Analytics } from '../../core/analytics'
 import { clientHints } from '../../lib/client-hints'
 import { UADataValues } from '../../lib/client-hints/interfaces'
+import { pickAdCookies } from './ad-cookies'
 
 let cookieOptions: jar.CookieAttributes | undefined
 function getCookieOptions(): jar.CookieAttributes {
@@ -182,15 +183,16 @@ class EnvironmentEnrichmentPlugin implements Plugin {
       evtCtx.amp = { id: amp }
     }
 
-    // Gets all the first-party cookies and sets them on the context.
-    // Intentional: only Orbite receives events from the browser, and downstream
-    // platforms get these cookies server-side from Orbite (see plugins/orbite).
-    // Oversized payloads are flagged by the Orbite plugin (MAX_EVENT_SIZE_KB).
-    const cookies = jar.get()
-    evtCtx.cookies = Object.keys(cookies).reduce((acc, key) => {
-      acc[key] = cookies[key]
-      return acc
-    }, {} as Record<string, string>)
+    // Only ad-network / attribution cookies are forwarded (see ./ad-cookies.ts), so that
+    // downstream platforms can match events server-side through Orbite. Session, auth and
+    // any other first-party cookies on the page are never sent.
+    const cookies = pickAdCookies(
+      jar.get(),
+      this.instance.options.cookieAllowlist ?? []
+    )
+    if (Object.keys(cookies).length) {
+      evtCtx.cookies = cookies
+    }
 
     referrerId(
       query,
