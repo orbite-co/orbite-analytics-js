@@ -3,21 +3,27 @@ import { Context } from '../../core/context'
 import { OrbiteEvent } from '../../core/events'
 import fetch from 'node-fetch'
 import { version } from '../../generated/version'
+import { ORBITE_API_HOST } from '../../core/constants'
 
 interface AnalyticsNodeSettings {
   writeKey: string
   name: string
   type: Plugin['type']
   version: string
+  /** API host, e.g. `cdp.orbite.co/v1` (default) or a proxy / regional endpoint */
+  apiHost?: string
+  protocol?: 'http' | 'https'
 }
 
 const btoa = (val: string): string => Buffer.from(val).toString('base64')
 
 export async function post(
   event: OrbiteEvent,
-  writeKey: string
+  writeKey: string,
+  apiHost: string = ORBITE_API_HOST,
+  protocol = 'https'
 ): Promise<OrbiteEvent> {
-  const res = await fetch(`https://cdp.orbite.co/v1/${event.type}`, {
+  const res = await fetch(`${protocol}://${apiHost}/${event.type}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -40,7 +46,12 @@ export function analyticsNode(settings: AnalyticsNodeSettings): Plugin {
     ctx.updateEvent('context.library.version', version)
     ctx.updateEvent('_metadata.nodeVersion', process.versions.node)
 
-    await post(ctx.event, settings.writeKey)
+    await post(
+      ctx.event,
+      settings.writeKey,
+      settings.apiHost,
+      settings.protocol
+    )
     return ctx
   }
 

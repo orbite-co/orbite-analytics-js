@@ -24,6 +24,7 @@ import { normalize } from './normalize'
 import { scheduleFlush } from './schedule-flush'
 import { ORBITE_API_HOST } from '../../core/constants'
 import { DeliveryStrategy, kilobytes } from './shared-dispatcher'
+import { PAYLOAD_TOO_LARGE, withoutCookies } from './rejected-error'
 
 export type OrbiteSettings = {
   apiKey: string
@@ -170,11 +171,31 @@ export function orbite(
     const payload = normalize(analytics, json, settings, integrations, ctx)
     flagOversizedPayload(ctx, payload)
 
+    const url = `${remote}/${path}`
     return client
-      .dispatch(`${remote}/${path}`, payload, ctx)
+      .dispatch(url, payload, ctx)
       .then(() => ctx)
-      .catch((error) => {
+      .catch(async (error) => {
         ctx.log('error', 'Error sending event', error)
+        if (error.name === 'RejectedError') {
+          // retrying the same payload won't help: count it, and retry once without cookies if too large
+          ctx.stats.increment('orbite.rejected', 1, [`status:${error.status}`])
+          console.warn(error.message)
+          const smaller =
+            error.status === PAYLOAD_TOO_LARGE
+              ? withoutCookies(payload)
+              : undefined
+          if (smaller) {
+            await client.dispatch(url, smaller, ctx).catch((retryError) => {
+              ctx.log(
+                'error',
+                'Error sending event without cookies',
+                retryError
+              )
+            })
+          }
+          return ctx
+        }
         if (error.name === 'RateLimitError') {
           const timeout = error.retryTimeout
           buffer.pushWithBackoff(ctx, timeout)

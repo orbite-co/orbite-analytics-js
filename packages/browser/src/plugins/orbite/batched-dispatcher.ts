@@ -3,6 +3,11 @@ import { fetch } from '../../lib/fetch'
 import { onPageChange } from '../../lib/on-page-change'
 import { OrbiteFacade } from '../../lib/to-facade'
 import { RateLimitError } from './ratelimit-error'
+import {
+  PAYLOAD_TOO_LARGE,
+  RejectedError,
+  withoutCookies,
+} from './rejected-error'
 import { Context } from '../../core/context'
 import {
   BatchingDispatchConfig,
@@ -129,6 +134,12 @@ export default function batch(
           retryTimeoutMS
         )
       }
+      if (res.status >= 400) {
+        throw new RejectedError(
+          `Payload rejected by the API: ${res.status}`,
+          res.status
+        )
+      }
     })
   }
 
@@ -139,6 +150,28 @@ export default function batch(
       return sendBatch(batch)?.catch((error) => {
         const ctx = Context.system()
         ctx.log('error', 'Error sending batch', error)
+        if (error?.name === 'RejectedError') {
+          ctx.stats.increment('orbite.rejected', batch.length, [
+            `status:${error.status}`,
+          ])
+          console.warn(error.message)
+          if (error.status === PAYLOAD_TOO_LARGE) {
+            // try once more without cookies, which are what usually makes events large
+            const smaller = batch
+              .map((event) => {
+                const stripped = withoutCookies(event)
+                const eventCtx = contexts.get(event)
+                if (stripped && eventCtx) contexts.set(stripped, eventCtx)
+                return stripped
+              })
+              .filter((event): event is object => event !== undefined)
+            if (smaller.length) {
+              buffer.push(...smaller)
+              scheduleFlush(attempt + 1)
+            }
+          }
+          return
+        }
         if (attempt <= (config?.maxRetries ?? 10)) {
           if (error.name === 'RateLimitError') {
             rateLimitTimeout = error.retryTimeout

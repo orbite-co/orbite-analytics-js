@@ -78,7 +78,10 @@ describe('envEnrichment context.cookies', () => {
     )
     await analytics.register(envEnrichment)
     const ctx = await analytics.track('test')
-    expect(ctx.event.context?.cookies).toEqual({ _fbp: 'fb.1.1.1', _my_aff: 'a1' })
+    expect(ctx.event.context?.cookies).toEqual({
+      _fbp: 'fb.1.1.1',
+      _my_aff: 'a1',
+    })
   })
 
   it('leaves context.cookies out when there are no ad cookies', async () => {

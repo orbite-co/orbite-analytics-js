@@ -11,6 +11,8 @@ import { PriorityQueue } from '../lib/priority-queue'
 export class AnalyticsNode {
   static async load(settings: {
     writeKey: string
+    apiHost?: string
+    protocol?: 'http' | 'https'
   }): Promise<[Analytics, Context]> {
     const cookieOptions = {
       persist: false,
@@ -25,6 +27,8 @@ export class AnalyticsNode {
       name: 'analytics-node-next',
       type: 'after' as Plugin['type'],
       version: 'latest',
+      apiHost: settings.apiHost,
+      protocol: settings.protocol,
     }
 
     const ctx = await analytics.register(analyticsNode(nodeSettings))

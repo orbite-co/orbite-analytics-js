@@ -58,9 +58,16 @@ const matchesPattern = (name: string, pattern: string): boolean =>
     ? name.startsWith(pattern.slice(0, -1))
     : name === pattern
 
-const BUILT_IN_PATTERNS: readonly string[] = Object.values(AD_COOKIES).flat()
+// no Array.prototype.flat: this bundle still supports older browsers
+const BUILT_IN_PATTERNS: readonly string[] = Object.keys(AD_COOKIES).reduce(
+  (all, network) => all.concat(AD_COOKIES[network]),
+  [] as string[]
+)
 
-export function isAdCookie(name: string, extraAllowlist: string[] = []): boolean {
+export function isAdCookie(
+  name: string,
+  extraAllowlist: string[] = []
+): boolean {
   if (BUILT_IN_PATTERNS.some((p) => matchesPattern(name, p))) return true
   return (
     !SENSITIVE_COOKIE_RE.test(name) &&

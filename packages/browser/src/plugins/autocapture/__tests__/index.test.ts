@@ -479,17 +479,29 @@ describe('autocapture plugin', () => {
       const raf = jest
         .spyOn(window, 'requestAnimationFrame')
         .mockImplementation((cb) => frames.push(cb))
-      Object.defineProperty(window, 'innerHeight', { value: 500, configurable: true })
-      Object.defineProperty(document.documentElement, 'scrollHeight', { value: 1000, configurable: true })
+      Object.defineProperty(window, 'innerHeight', {
+        value: 500,
+        configurable: true,
+      })
+      Object.defineProperty(document.documentElement, 'scrollHeight', {
+        value: 1000,
+        configurable: true,
+      })
       await setup(`<main></main>`, { scrollThresholds: [100] })
-      Object.defineProperty(window, 'scrollY', { value: 500, configurable: true })
+      Object.defineProperty(window, 'scrollY', {
+        value: 500,
+        configurable: true,
+      })
       for (let i = 0; i < 5; i++) window.dispatchEvent(new Event('scroll'))
       expect(frames).toHaveLength(1)
       expect(track).not.toHaveBeenCalled()
       frames[0](0)
       expect(track).toHaveBeenCalledTimes(1)
       raf.mockRestore()
-      Object.defineProperty(document.documentElement, 'scrollHeight', { value: 0, configurable: true })
+      Object.defineProperty(document.documentElement, 'scrollHeight', {
+        value: 0,
+        configurable: true,
+      })
       Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
     })
   })
