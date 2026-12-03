@@ -21,7 +21,7 @@ jest.mock('unfetch', () => {
 
 const writeKey = TEST_WRITEKEY
 
-describe.skip('queryString', () => {
+describe('queryString', () => {
   let jsd: JSDOM
 
   beforeEach(async () => {

@@ -879,6 +879,7 @@ describe('addDestinationMiddleware', () => {
   })
 
   // Skipped: loads a classic integration (Amplitude) from the CDN, which Orbite does not host (device-mode destinations are not supported).
+  // eslint-disable-next-line jest/no-disabled-tests -- skipped since the Orbite fork: depends on the Segment CDN / legacy destinations
   it.skip('supports registering destination middlewares', async () => {
     const [analytics] = await AnalyticsBrowser.load({
       writeKey,
@@ -1224,6 +1225,7 @@ describe('deregister', () => {
   })
 
   // Skipped: loads a classic integration (Amplitude) from the CDN, which Orbite does not host (device-mode destinations are not supported).
+  // eslint-disable-next-line jest/no-disabled-tests -- skipped since the Orbite fork: depends on the Segment CDN / legacy destinations
   it.skip('cleans up the DOM when deregistering a legacy integration', async () => {
     const amplitude = new LegacyDestination(
       'amplitude',
@@ -1418,6 +1420,7 @@ describe('Options', () => {
 
   describe('disableAutoISOConversion', () => {
     // Skipped: loads a classic integration (Amplitude) from the CDN, which Orbite does not host (device-mode destinations are not supported).
+    // eslint-disable-next-line jest/no-disabled-tests -- skipped since the Orbite fork (failing, not yet triaged)
     it.skip('converts iso strings to dates be default', async () => {
       const [analytics] = await AnalyticsBrowser.load({
         writeKey,
@@ -1452,6 +1455,7 @@ describe('Options', () => {
     })
 
     // Skipped: loads a classic integration (Amplitude) from the CDN, which Orbite does not host (device-mode destinations are not supported).
+    // eslint-disable-next-line jest/no-disabled-tests -- skipped since the Orbite fork (failing, not yet triaged)
     it.skip('does not convert iso strings to dates be default if  disableAutoISOConversion is false', async () => {
       const initOptions: InitOptions = { disableAutoISOConversion: false }
       const [analytics] = await AnalyticsBrowser.load(
@@ -1490,6 +1494,7 @@ describe('Options', () => {
     })
 
     // Skipped: loads a classic integration (Amplitude) from the CDN, which Orbite does not host (device-mode destinations are not supported).
+    // eslint-disable-next-line jest/no-disabled-tests -- skipped since the Orbite fork (failing, not yet triaged)
     it.skip('does not convert iso strings to dates when `true`', async () => {
       const initOptions: InitOptions = { disableAutoISOConversion: true }
       const [analytics] = await AnalyticsBrowser.load(

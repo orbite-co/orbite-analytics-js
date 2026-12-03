@@ -31,6 +31,7 @@ jest.spyOn(console, 'warn').mockImplementation((...errMsgs) => {
   )
 })
 
+// eslint-disable-next-line jest/no-disabled-tests -- skipped since the Orbite fork: depends on the Segment CDN / legacy destinations
 describe.skip('Integrations', () => {
   beforeEach(async () => {
     mockFetchCdnSettings()
