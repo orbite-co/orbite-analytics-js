@@ -73,6 +73,12 @@ const MAX_NODES_VISITED = 300
 const EMAIL_RE = /[^\s@]+@[^\s@]+\.[^\s@]+/g
 // 13-19 digits, optionally separated by spaces or dashes (credit cards)
 const CARD_RE = /\b\d(?:[ -]?\d){12,18}\b/g
+// Brazilian CNPJ (00.000.000/0000-00) and CPF (000.000.000-00), with or without punctuation
+const CNPJ_RE = /\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g
+const CPF_RE = /\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g
+// phone numbers with 10+ digits: +55 (11) 91234-5678, (11) 1234-5678, +1 415 555 0100
+const PHONE_RE =
+  /(?:\+\d{1,3}[\s.-]?)?\(?\b\d{2,3}\)?[\s.-]?\d{3,5}[\s.-]?\d{4}\b/g
 
 export function normalizeText(text: string, maxLength: number): string {
   const collapsed = text
@@ -80,6 +86,9 @@ export function normalizeText(text: string, maxLength: number): string {
     .trim()
     .replace(EMAIL_RE, '[email]')
     .replace(CARD_RE, '[redacted]')
+    .replace(CNPJ_RE, '[redacted]')
+    .replace(CPF_RE, '[redacted]')
+    .replace(PHONE_RE, '[phone]')
   return collapsed.length > maxLength
     ? collapsed.slice(0, maxLength - 1).trimEnd() + '…'
     : collapsed
@@ -186,6 +195,10 @@ const isFormField = (el: Element): boolean =>
 
 const isForm = (el: Element): boolean => el.tagName.toUpperCase() === 'FORM'
 
+// rich text editors: their text is what the user typed, not a label
+const isEditable = (el: Element): boolean =>
+  !!closest(el, '[contenteditable]:not([contenteditable="false"])')
+
 const isMedia = (el: Element): boolean =>
   ['VIDEO', 'AUDIO'].includes(el.tagName.toUpperCase())
 
@@ -290,7 +303,10 @@ export function resolveText(
   const labelFirst = prefer === 'label' || media
   const ownText: [TextSource, () => string] = [
     'text',
-    () => (isFormField(el) || isForm(el) || media ? '' : visibleText(el, opts)),
+    () =>
+      isFormField(el) || isForm(el) || media || isEditable(el)
+        ? ''
+        : visibleText(el, opts),
   ]
   const accessibleName: [TextSource, () => string][] = [
     ['aria-label', () => attr(el, 'aria-label', opts)],

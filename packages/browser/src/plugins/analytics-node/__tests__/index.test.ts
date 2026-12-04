@@ -27,6 +27,19 @@ describe('Analytics Node', () => {
     global.Date.now = _Date.now
   })
 
+  test('sends to a custom apiHost', async () => {
+    fetcher.mockResolvedValue({ ok: true })
+    const [custom] = await AnalyticsNode.load({
+      writeKey: 'abc123',
+      apiHost: 'eu.cdp.orbite.co/v1',
+    })
+    await custom.track('track')
+    expect(fetcher).toHaveBeenCalledWith(
+      'https://eu.cdp.orbite.co/v1/track',
+      expect.anything()
+    )
+  })
+
   describe('AJS', () => {
     test('fireEvent instantiates the right event types', async () => {
       await ajs.track('track')

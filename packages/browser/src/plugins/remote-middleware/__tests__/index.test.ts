@@ -50,6 +50,7 @@ describe('Remote Middleware', () => {
 
   // Orbite does not host third-party middleware scripts on its CDN.
   // These tests require cdp.orbite.co to be reachable. Skip for Orbite.
+  // eslint-disable-next-line jest/no-disabled-tests -- skipped since the Orbite fork: depends on the Segment CDN / legacy destinations
   it.skip('loads middleware that exist', async () => {
     const md = await remoteMiddlewares(Context.system(), {
       ...cdnSettingsMinimal,
@@ -62,6 +63,7 @@ describe('Remote Middleware', () => {
     expect(md[0]).toMatchInlineSnapshot(`[Function]`)
   })
 
+  // eslint-disable-next-line jest/no-disabled-tests -- skipped since the Orbite fork: depends on the Segment CDN / legacy destinations
   it.skip('ignores segment namespace', async () => {
     const md = await remoteMiddlewares(Context.system(), {
       ...cdnSettingsMinimal,
@@ -75,6 +77,7 @@ describe('Remote Middleware', () => {
     expect(md[0]).toEqual(md[1])
   })
 
+  // eslint-disable-next-line jest/no-disabled-tests -- skipped since the Orbite fork: depends on the Segment CDN / legacy destinations
   it.skip('loads middleware through remote script tags', async () => {
     await remoteMiddlewares(Context.system(), {
       ...cdnSettingsMinimal,
@@ -94,6 +97,7 @@ describe('Remote Middleware', () => {
     `)
   })
 
+  // eslint-disable-next-line jest/no-disabled-tests -- skipped since the Orbite fork: depends on the Segment CDN / legacy destinations
   it.skip('ignores middleware that do not exist', async () => {
     jest.spyOn(global.console, 'error').mockImplementation()
 

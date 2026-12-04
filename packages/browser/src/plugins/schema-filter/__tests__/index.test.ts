@@ -5,6 +5,10 @@ import { schemaFilter } from '..'
 import { CDNSettings } from '../../../browser'
 import { orbite, OrbiteSettings } from '../../orbite'
 import { cdnSettingsMinimal } from '../../../test-helpers/fixtures'
+import unfetch from 'unfetch'
+
+// keep these unit tests off the network: the orbite plugin really sends events
+jest.mock('unfetch', () => jest.fn())
 
 const settings: CDNSettings = {
   ...cdnSettingsMinimal,
@@ -123,6 +127,9 @@ describe('schema filter', () => {
   beforeEach(async () => {
     jest.resetAllMocks()
     jest.restoreAllMocks()
+    jest
+      .mocked(unfetch)
+      .mockResolvedValue({ ok: true, status: 200 } as Response)
 
     options = { apiKey: 'foo' }
     ajs = new Analytics({ writeKey: options.apiKey })

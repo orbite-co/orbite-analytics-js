@@ -93,6 +93,7 @@ describe('Remote Loader', () => {
   })
 
   // Skipped: Orbite has no staging CDN (Segment's cdn.segment.build is not rewritten).
+  // eslint-disable-next-line jest/no-disabled-tests -- skipped since the Orbite fork: depends on the Segment CDN / legacy destinations
   it.skip('should work if the cdn is staging', async () => {
     const stagingURL = 'https://cdn.segment.build/actions/foo.js'
 

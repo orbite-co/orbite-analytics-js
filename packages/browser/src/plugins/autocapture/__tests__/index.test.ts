@@ -183,6 +183,16 @@ describe('autocapture plugin', () => {
       expect(lastCall()[1].target_text).toBe('aaaaaaaaa…')
     })
 
+    it('redacts CPF, CNPJ and phone numbers from text', async () => {
+      await setup(
+        `<button>CPF 123.456.789-09 CNPJ 12.345.678/0001-95 tel +55 (11) 91234-5678</button>`
+      )
+      click('button')
+      expect(lastCall()[1].target_text).toBe(
+        'CPF [redacted] CNPJ [redacted] tel [phone]'
+      )
+    })
+
     it('redacts emails and card numbers from text', async () => {
       await setup(`<button>Pay 4111 1111 1111 1111 as jane@doe.com</button>`)
       click('button')
@@ -335,11 +345,98 @@ describe('autocapture plugin', () => {
         const el = document.querySelector(sel) as HTMLInputElement
         if (value !== undefined) el.value = value
         el.dispatchEvent(new Event('change', { bubbles: true }))
-        return lastCall()[1]
+        return lastCall()?.[1]
       }
       expect(fire('select').value).toBe('United States')
-      expect(fire('[type=password]', 'hunter2').value).toBeUndefined()
-      expect(fire('[name=card_number]', '4111').value).toBeUndefined()
+      track.mockClear()
+      fire('[type=password]', 'hunter2')
+      fire('[name=card_number]', '4111')
+      expect(track).not.toHaveBeenCalled()
+    })
+
+    it('never captures personal-data values (email, phone, CPF)', async () => {
+      await setup(
+        `<input type="email" name="work"><input type="tel" name="contact"><input name="cpf"><input name="city">`,
+        { captureInputValues: true }
+      )
+      const fire = (sel: string, value: string) => {
+        const el = document.querySelector(sel) as HTMLInputElement
+        el.value = value
+        el.dispatchEvent(new Event('change', { bubbles: true }))
+        return lastCall()[1]
+      }
+      expect(fire('[type=email]', 'jane@x.com').value).toBeUndefined()
+      expect(fire('[type=tel]', '11912345678').value).toBeUndefined()
+      expect(fire('[name=cpf]', '123.456.789-09').value).toBeUndefined()
+      expect(fire('[name=city]', 'São Paulo').value).toBe('São Paulo')
+    })
+  })
+
+  describe('passwords', () => {
+    it('ignores clicks and changes on password, OTP and card fields entirely', async () => {
+      await setup(
+        `<input id="a" type="password"><input id="b" name="password" type="text">
+         <input id="c" autocomplete="one-time-code"><input id="d" autocomplete="cc-number">
+         <input id="e" name="senha">`
+      )
+      ;['#a', '#b', '#c', '#d', '#e'].forEach((sel) => {
+        click(sel)
+        document
+          .querySelector(sel)!
+          .dispatchEvent(new Event('change', { bubbles: true }))
+      })
+      expect(track).not.toHaveBeenCalled()
+    })
+
+    it('still captures a "show password" button next to the field', async () => {
+      await setup(`<input type="password"><button>Show password</button>`)
+      click('button')
+      expect(lastCall()[1].target_text).toBe('Show password')
+    })
+  })
+
+  describe('urls and attributes', () => {
+    it('keeps only origin, path and utm_* params of link urls', async () => {
+      await setup(
+        `<a id="a" href="/reset?token=SECRET&utm_source=mail#step2">Reset</a>
+         <a id="m" href="mailto:jane@x.com">Mail</a><a id="t" href="tel:+5511912345678">Call</a>`
+      )
+      click('#a')
+      expect(lastCall()[1].href).toBe('http://localhost/reset?utm_source=mail')
+      click('#m')
+      expect(lastCall()[1].href).toBe('mailto:')
+      click('#t')
+      expect(lastCall()[1].href).toBe('tel:')
+    })
+
+    it('drops href, id and data-* attributes of masked elements', async () => {
+      await setup(
+        `<a id="acct-42" data-autocapture-mask data-user-email="jane@x.com" href="/u/42?e=jane@x.com">Jane</a>`
+      )
+      click('a')
+      const props = lastCall()[1]
+      expect(props.target_text).toBe('[masked]')
+      expect(props.href).toBeUndefined()
+      expect(props.id).toBeUndefined()
+      expect(props.attributes).toBeUndefined()
+    })
+
+    it('redacts personal data inside data-* attributes', async () => {
+      await setup(`<button data-email="jane@x.com" data-plan="pro">Go</button>`)
+      click('button')
+      expect(lastCall()[1].attributes).toEqual({
+        'data-email': '[email]',
+        'data-plan': 'pro',
+      })
+    })
+
+    it('does not use the typed text of a rich text editor as its label', async () => {
+      await setup(
+        `<div contenteditable="true" aria-label="Message">my secret note</div>`,
+        { captureAllClicks: true }
+      )
+      click('div')
+      expect(lastCall()[1].target_text).toBe('Message')
     })
   })
 
@@ -376,6 +473,39 @@ describe('autocapture plugin', () => {
     })
   })
 
+  describe('scroll throttling', () => {
+    it('measures at most once per animation frame', async () => {
+      const frames: FrameRequestCallback[] = []
+      const raf = jest
+        .spyOn(window, 'requestAnimationFrame')
+        .mockImplementation((cb) => frames.push(cb))
+      Object.defineProperty(window, 'innerHeight', {
+        value: 500,
+        configurable: true,
+      })
+      Object.defineProperty(document.documentElement, 'scrollHeight', {
+        value: 1000,
+        configurable: true,
+      })
+      await setup(`<main></main>`, { scrollThresholds: [100] })
+      Object.defineProperty(window, 'scrollY', {
+        value: 500,
+        configurable: true,
+      })
+      for (let i = 0; i < 5; i++) window.dispatchEvent(new Event('scroll'))
+      expect(frames).toHaveLength(1)
+      expect(track).not.toHaveBeenCalled()
+      frames[0](0)
+      expect(track).toHaveBeenCalledTimes(1)
+      raf.mockRestore()
+      Object.defineProperty(document.documentElement, 'scrollHeight', {
+        value: 0,
+        configurable: true,
+      })
+      Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+    })
+  })
+
   describe('scroll depth', () => {
     const scrollTo = (y: number) => {
       Object.defineProperty(window, 'scrollY', { value: y, configurable: true })
@@ -387,12 +517,21 @@ describe('autocapture plugin', () => {
         configurable: true,
       })
 
+    let raf: jest.SpyInstance
     beforeEach(() => {
       Object.defineProperty(window, 'innerHeight', {
         value: 500,
         configurable: true,
       })
+      // run the once-per-frame measurement right away
+      raf = jest
+        .spyOn(window, 'requestAnimationFrame')
+        .mockImplementation((cb) => {
+          cb(0)
+          return 0
+        })
     })
+    afterEach(() => raf.mockRestore())
     afterEach(() => {
       setPageHeight(0)
       history.replaceState(null, '', '/')

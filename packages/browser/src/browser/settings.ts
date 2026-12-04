@@ -251,6 +251,15 @@ export interface InitOptions {
   globalAnalyticsKey?: string
 
   /**
+   * Extra first-party cookie names to forward in `context.cookies`, on top of the built-in
+   * ad-network list (Meta, Google, TikTok, Microsoft, LinkedIn, ...; see README).
+   * An entry ending with `*` is a prefix. Names that look like sessions or credentials
+   * (session, auth, token, csrf, ...) are always ignored.
+   * @example ['_my_affiliate_id', 'partner_*']
+   */
+  cookieAllowlist?: string[]
+
+  /**
    * Automatically track clicks / taps, form submissions, field changes, swipes, scroll depth and video progress, labelling each one with the closest readable text (Heap-style).
    * Pass `true` for the defaults, or settings to customize what gets captured.
    * @example

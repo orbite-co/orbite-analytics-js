@@ -145,6 +145,39 @@ export default defineComponent({
 </script>
 ```
 
+## Cookies sent to Orbite
+
+Every event carries `context.cookies` with the first-party cookies that ad networks and attribution tools set on your site, so Orbite can forward them server-side (Meta Conversions API, Google Ads, TikTok Events API, ...). **No other cookie is ever sent**: login sessions, auth tokens, CSRF tokens and app cookies stay in the browser.
+
+| Network | Cookies (`*` = prefix) |
+| --- | --- |
+| Meta (Facebook / Instagram) | `_fbp`, `_fbc` |
+| Google Analytics | `_ga`, `_ga_*`, `_gid`, `_gat*`, `_gac_*` |
+| Google Ads / Floodlight / conversion linker | `_gcl_*` (`_gcl_aw`, `_gcl_au`, `_gcl_dc`, `_gcl_gb`, `_gcl_ag`, ...) |
+| Google tag server-side (first-party mode) | `FPID`, `FPLC`, `FPAU`, `FPGCLAW`, `FPGCLDC`, `FPGCLGB` |
+| Google AdSense / Ad Manager | `__gads`, `__gpi`, `__eoi` |
+| TikTok | `_ttp`, `ttclid`, `_tt_enable_cookie` |
+| Microsoft Advertising (UET) / Clarity | `_uetsid`, `_uetvid`, `_uetmsclkid`, `_clck`, `_clsk` |
+| LinkedIn | `li_fat_id`, `li_giant`, `ln_or` |
+| Pinterest | `_pin_unauth`, `_pinterest_ct_ua`, `_epik`, `_derived_epik` |
+| Snapchat | `_scid`, `_scid_r`, `_sctr`, `_schn`, `_ScCbts` |
+| Reddit | `_rdt_uuid`, `_rdt_cid` |
+| X (Twitter) | `_twclid` |
+| Criteo | `cto_bundle`, `cto_bidid` |
+| Quantcast | `_qca` |
+| Yandex Metrica | `_ym_uid`, `_ym_d`, `_ym_isad` |
+| HubSpot | `hubspotutk`, `__hstc`, `__hssc`, `__hssrc` |
+| Klaviyo | `__kla_id` |
+
+The list lives in [`src/plugins/env-enrichment/ad-cookies.ts`](src/plugins/env-enrichment/ad-cookies.ts). To forward extra cookies (an affiliate id, for example), add them with `cookieAllowlist`. An entry ending with `*` is a prefix. Names that look like sessions or credentials (`session`, `auth`, `token`, `csrf`, `__Host-`, ...) are ignored even when listed.
+
+```ts
+AnalyticsBrowser.load(
+  { writeKey: '<YOUR_WRITE_KEY>' },
+  { cookieAllowlist: ['_my_affiliate_id', 'partner_*'] }
+)
+```
+
 ## Autocapture
 
 Automatically track clicks and taps, form submissions, field changes, swipes, scroll depth and video progress, without instrumenting each element. Every element event is labelled with the closest readable text of the element (similar to Heap): its own text, then its accessible name (`aria-label`, `<label>`, `title`, `alt`, ...), then nearby text such as the heading of the card or section it sits in. Icon or emoji-only text is only used when nothing better is found, and carousels and videos are named by their label or heading rather than their content.
@@ -205,12 +238,14 @@ analytics.track('Element Clicked', {
 | `captureAllClicks`   | `false`                                                                                  | Capture clicks on any element, not only links, buttons, inputs and ARIA widgets.                    |
 | `clickableSelector`  |                                                                                          | Extra selector treated as clickable, e.g. `'.card'`.                                                |
 | `ignoreSelector`     |                                                                                          | Never capture these elements or their children. `[data-autocapture-ignore]` always applies.         |
-| `maskSelector`       |                                                                                          | Replace the text of these elements with `[masked]`. `[data-autocapture-mask]` always applies.       |
-| `captureInputValues` | `false`                                                                                  | Send field values on change. Password, hidden, payment and credential-like fields are never sent.   |
+| `maskSelector`       |                                                                                          | Replace the text of these elements with `[masked]` and drop their `href`, `id` and `data-*` attributes. `[data-autocapture-mask]` always applies. |
+| `captureInputValues` | `false`                                                                                  | Send field values on change. Values of email, phone, address, CPF / CNPJ and similar fields are never sent. |
 | `maxTextLength`      | `255`                                                                                    | Truncate captured text.                                                                             |
 | `nearbyTextDepth`    | `3`                                                                                      | Ancestor levels searched for close text.                                                            |
 | `maxSelectorDepth`   | `8`                                                                                      | Levels in the `selector` property.                                                                  |
 | `beforeCapture`      |                                                                                          | `(props, element, event) => props \| false` to enrich or drop an event.                             |
+
+**Privacy defaults.** Password, one-time-code, hidden and payment card fields are never captured at all, not even clicks on them. Link and video URLs keep only their origin, path and `utm_*` parameters (`mailto:` / `tel:` links keep only the scheme). Emails, card numbers, CPF, CNPJ and phone numbers are redacted from captured text and `data-*` attributes. The text a user types into a rich text editor (`contenteditable`) is never used as its label.
 
 Emails and card-number-like digit sequences in captured text are always redacted.
 

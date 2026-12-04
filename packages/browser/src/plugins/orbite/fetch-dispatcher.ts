@@ -1,5 +1,6 @@
 import { fetch } from '../../lib/fetch'
 import { RateLimitError } from './ratelimit-error'
+import { RejectedError } from './rejected-error'
 import { createHeaders, StandardDispatcherConfig } from './shared-dispatcher'
 import type { Context } from '../../core/context'
 
@@ -33,6 +34,12 @@ export default function (config?: StandardDispatcherConfig): {
         throw new RateLimitError(
           `Rate limit exceeded: ${res.status}`,
           retryTimeoutMS
+        )
+      }
+      if (res.status >= 400) {
+        throw new RejectedError(
+          `Payload rejected by the API: ${res.status}`,
+          res.status
         )
       }
     })

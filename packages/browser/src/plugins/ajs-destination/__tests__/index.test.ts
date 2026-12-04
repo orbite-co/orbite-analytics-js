@@ -76,6 +76,7 @@ jest.mock('unfetch', () => {
   return jest.fn()
 })
 
+// eslint-disable-next-line jest/no-disabled-tests -- skipped since the Orbite fork: depends on the Segment CDN / legacy destinations
 describe.skip('loading ajsDestinations', () => {
   const writeKey = 'foo'
   beforeEach(async () => {
@@ -351,6 +352,7 @@ describe('options', () => {
   })
 })
 
+// eslint-disable-next-line jest/no-disabled-tests -- skipped since the Orbite fork: depends on the Segment CDN / legacy destinations
 describe.skip('remote loading', () => {
   const loadAmplitude = async (
     obfuscate = false
@@ -503,6 +505,7 @@ describe.skip('remote loading', () => {
   })
 })
 
+// eslint-disable-next-line jest/no-disabled-tests -- skipped since the Orbite fork: depends on the Segment CDN / legacy destinations
 describe.skip('plan', () => {
   beforeEach(async () => {
     jest.resetAllMocks()
@@ -764,6 +767,7 @@ describe.skip('plan', () => {
   })
 })
 
+// eslint-disable-next-line jest/no-disabled-tests -- skipped since the Orbite fork: depends on the Segment CDN / legacy destinations
 describe.skip('option overrides', () => {
   beforeEach(async () => {
     jest.resetAllMocks()

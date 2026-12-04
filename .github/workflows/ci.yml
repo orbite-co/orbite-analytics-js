@@ -1,10 +1,34 @@
 name: CI
 on:
   push:
+  pull_request:
 env:
   HUSKY: 0
   PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
 jobs:
+  analytics-browser:
+    name: 'analytics-js QA (browser + core)'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'yarn'
+      - run: yarn install --immutable
+      - name: Turbo cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/turbo
+          key: ${{ runner.os }}-turbo-browser-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-browser-
+      - run: yarn turbo run --filter=@orbite/analytics-js... build
+      - run: yarn turbo run --filter=@orbite/analytics-js --filter=@orbite/analytics-core lint
+      - run: yarn turbo run --filter=@orbite/analytics-js --filter=@orbite/analytics-core test
+      - name: Audit production dependencies
+        run: yarn npm audit --recursive --environment production --severity high
+        continue-on-error: true
   analytics-node:
     name: 'analytics-node QA (Node.js v${{ matrix.node-version }})'
     runs-on: ubuntu-latest
@@ -12,14 +36,14 @@ jobs:
       matrix:
         node-version: [20]
     steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-node@v3
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'yarn'
       - run: yarn install --immutable
       - name: Turbo cache
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: node_modules/.cache/turbo
           key: ${{ runner.os }}-turbo-${{ github.sha }}
@@ -35,14 +59,14 @@ jobs:
       matrix:
         node-version: [20]
     steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-node@v3
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'yarn'
       - run: yarn install --immutable
       - name: Turbo cache
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: node_modules/.cache/turbo
           key: ${{ runner.os }}-turbo-${{ github.sha }}
